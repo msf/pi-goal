@@ -31,7 +31,7 @@ endpoint returns 200".
 - **Kickoff.** The objective goes to the model in a note it reads as the user's: work on this until it is met, and
   show the evidence (command output, test results, file contents), because a reviewer will check.
 - **Review.** Where the run would end, pi asks the same model once more, over the same conversation, to stop working
-  and judge, without calling tools. It answers with one line of JSON: `done` (with the evidence), `continue` (what is
+  and judge, without calling tools. Only a complete JSON verdict with short, single-line text is accepted (no surrounding prose or fences): `done` (with the evidence), `continue` (what is
   missing and the next step), `blocked` (what it needs from the user) or `paused` (the user asked to stop). The model
   saying the goal is met is not evidence; when unsure, the reviewer says `continue`.
 - **Rounds.** On `continue` the run goes on with a note carrying the reviewer's reason and next step. `done` ends the

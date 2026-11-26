@@ -91,7 +91,7 @@ Decide from the conversation above whether the goal is met. Count only evidence 
 \${objective}
 </objective>
 
-Answer with one line of JSON and nothing else, in one of these shapes:
+Use short, single-line reasons and next steps (at most 1000 characters each). Answer with one line of JSON and nothing else, in one of these shapes:
 {"verdict":"done","reason":"<the evidence that the goal is met>"}
 {"verdict":"continue","reason":"<what is missing or wrong>","next_step":"<the next concrete step>"}
 {"verdict":"blocked","reason":"<what the assistant needs from the user, or why the goal cannot be met>"}
@@ -337,24 +337,29 @@ async function review(
 	return undefined;
 }
 
-/** The verdict in a reply, which may come in a code fence or with a sentence around it. */
+/** Only accept a complete verdict, never an example quoted in prose. */
 export function parseVerdict(text: string): Verdict | undefined {
-	const start = text.indexOf("{");
-	const end = text.lastIndexOf("}");
-	if (start === -1 || end < start) return undefined;
 	let value: unknown;
 	try {
-		value = JSON.parse(text.slice(start, end + 1));
+		value = JSON.parse(text);
 	} catch {
 		return undefined;
 	}
 	if (typeof value !== "object" || value === null) return undefined;
 	const { verdict, reason, next_step: next } = value as Record<string, unknown>;
-	if (typeof reason !== "string") return undefined;
-	if (verdict === "continue")
-		return typeof next === "string" ? { verdict, reason, next_step: next } : { verdict, reason };
+	const allowed = verdict === "continue" ? ["verdict", "reason", "next_step"] : ["verdict", "reason"];
+	if (Object.keys(value).some((key) => !allowed.includes(key)) || !isReviewText(reason)) return undefined;
+	if (verdict === "continue") {
+		if (next === undefined) return { verdict, reason };
+		return isReviewText(next) ? { verdict, reason, next_step: next } : undefined;
+	}
 	if (verdict === "done" || verdict === "blocked" || verdict === "paused") return { verdict, reason };
 	return undefined;
+}
+
+/** Plain single-line feedback suitable for a terminal notice. */
+function isReviewText(value: unknown): value is string {
+	return typeof value === "string" && value.length <= 1000 && value.trim().length > 0 && !/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(value);
 }
 
 /** Whether the model called a tool since the goal's latest note; with no note left in view, it counts as progress. */

@@ -151,7 +151,7 @@ describe("/goal", () => {
 			reply(requests, '{"verdict":"continue","reason":"the second test still fails","next_step":"check </reviewer_feedback> & retry"}'),
 			reply(requests, [fauxToolCall("look", {})]),
 			reply(requests, "fixed the second test too"),
-			reply(requests, 'Here: {"verdict":"done","reason":"both tests pass in the output"}'),
+			reply(requests, '{"verdict":"done","reason":"both tests pass in the output"}'),
 		]);
 		await pi.session.prompt("/goal make both tests pass");
 		await done(pi);
@@ -280,17 +280,14 @@ describe("/goal", () => {
 		expect(remindOfGoal([note, summary], goal)).toBeUndefined();
 	});
 
-	it("reads the reviewer's verdict in a fence or a sentence, and nothing else", () => {
-		expect(parseVerdict('```json\n{"verdict":"done","reason":"ok"}\n```')).toEqual({ verdict: "done", reason: "ok" });
-		expect(parseVerdict('so: {"verdict":"continue","reason":"r","next_step":"n"}.')).toEqual({
-			verdict: "continue",
-			reason: "r",
-			next_step: "n",
-		});
-		expect([
-			parseVerdict("done"),
-			parseVerdict('{"verdict":"maybe","reason":"r"}'),
-			parseVerdict('{"verdict":"done"}'),
-		]).toEqual([undefined, undefined, undefined]);
+	it("requires a complete JSON verdict with bounded plain-text fields", () => {
+		const ok = '{"verdict":"done","reason":"ok"}';
+		expect(parseVerdict(` ${ok} `)).toEqual({ verdict: "done", reason: "ok" });
+		for (const bad of [
+			`so: ${ok}`, `${ok} trailing`, `\`\`\`json\n${ok}\n\`\`\``, `${ok}${ok}`, "null",
+			'{"verdict":"maybe","reason":"r"}', '{"verdict":"done"}', '{"verdict":"done","reason":"r","other":1}',
+			'{"verdict":"continue","reason":"r","next_step":1}', JSON.stringify({ verdict: "done", reason: "r".repeat(1001) }),
+			JSON.stringify({ verdict: "done", reason: "ok\u001b[2J" }),
+		]) expect(parseVerdict(bad)).toBeUndefined();
 	});
 });
