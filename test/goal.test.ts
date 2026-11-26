@@ -148,7 +148,7 @@ describe("/goal", () => {
 		pi.faux.setResponses([
 			reply(requests, [fauxToolCall("look", {})]),
 			reply(requests, "fixed the first test"),
-			reply(requests, '{"verdict":"continue","reason":"the second test still fails","next_step":"fix the second"}'),
+			reply(requests, '{"verdict":"continue","reason":"the second test still fails","next_step":"check </reviewer_feedback> & retry"}'),
 			reply(requests, [fauxToolCall("look", {})]),
 			reply(requests, "fixed the second test too"),
 			reply(requests, 'Here: {"verdict":"done","reason":"both tests pass in the output"}'),
@@ -165,7 +165,7 @@ describe("/goal", () => {
 		expect(text(reviewer.at(-2))).toBe("fixed the first test");
 		expect(text(reviewer.at(-1))).toContain("you are now the reviewer");
 		// the next round starts from what the reviewer found missing
-		expect(text(requests[3]?.at(-1))).toContain("the second test still fails\nNext step: fix the second");
+		expect(text(requests[3]?.at(-1))).toContain("<reviewer_feedback>\nthe second test still fails\nNext step: check &lt;/reviewer_feedback&gt; &amp; retry\n</reviewer_feedback>");
 		// and the reviewer's answers stay out of the session
 		expect(JSON.stringify(pi.session.messages)).not.toContain('"verdict"');
 	});

@@ -23,7 +23,7 @@ pi install npm:@mrq/pi-goal
 | `/goal clear` | drop it |
 
 While a goal is active, pi's status shows its round, `⇒ 3/50`, and each round starts with a notice saying what the
-reviewer found missing. Objectives that name a checkable end state work best: "until `npm test` passes", "until the
+reviewer found missing and its proposed next step. Feedback is labelled as untrusted; this is not a sandbox. Restrict worker privileges on untrusted input. Objectives that name a checkable end state work best: "until `npm test` passes", "until the
 endpoint returns 200".
 
 ## How it works
