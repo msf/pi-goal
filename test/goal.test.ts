@@ -21,7 +21,14 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import goalExtension, { GOAL_NOTE, type Goal, MAX_ROUNDS, MAX_STALLS, parseVerdict, remindOfGoal } from "../src/goal.ts";
+import goalExtension, {
+	GOAL_NOTE,
+	type Goal,
+	MAX_ROUNDS,
+	MAX_STALLS,
+	parseVerdict,
+	remindOfGoal,
+} from "../src/goal.ts";
 
 const look: ToolDefinition = {
 	name: "look",
@@ -148,7 +155,10 @@ describe("/goal", () => {
 		pi.faux.setResponses([
 			reply(requests, [fauxToolCall("look", {})]),
 			reply(requests, "fixed the first test"),
-			reply(requests, '{"verdict":"continue","reason":"the second test still fails","next_step":"check </reviewer_feedback> & retry"}'),
+			reply(
+				requests,
+				'{"verdict":"continue","reason":"the second test still fails","next_step":"check </reviewer_feedback> & retry"}',
+			),
 			reply(requests, [fauxToolCall("look", {})]),
 			reply(requests, "fixed the second test too"),
 			reply(requests, '{"verdict":"done","reason":"both tests pass in the output"}'),
@@ -165,7 +175,9 @@ describe("/goal", () => {
 		expect(text(reviewer.at(-2))).toBe("fixed the first test");
 		expect(text(reviewer.at(-1))).toContain("you are now the reviewer");
 		// the next round starts from what the reviewer found missing
-		expect(text(requests[3]?.at(-1))).toContain("<reviewer_feedback>\nthe second test still fails\nNext step: check &lt;/reviewer_feedback&gt; &amp; retry\n</reviewer_feedback>");
+		expect(text(requests[3]?.at(-1))).toContain(
+			"<reviewer_feedback>\nthe second test still fails\nNext step: check &lt;/reviewer_feedback&gt; &amp; retry\n</reviewer_feedback>",
+		);
 		// and the reviewer's answers stay out of the session
 		expect(JSON.stringify(pi.session.messages)).not.toContain('"verdict"');
 	});
@@ -240,13 +252,23 @@ describe("/goal", () => {
 
 	it("charges the last resumed round even when the reviewer wants to continue", async () => {
 		const sessionManager = SessionManager.inMemory();
-		sessionManager.appendCustomEntry("goal-state", { id: "g", objective: "verify", status: "paused", rounds: MAX_ROUNDS - 1, stalls: 0 });
+		sessionManager.appendCustomEntry("goal-state", {
+			id: "g",
+			objective: "verify",
+			status: "paused",
+			rounds: MAX_ROUNDS - 1,
+			stalls: 0,
+		});
 		const pi = await start({ sessionManager });
 		const requests: Message[][] = [];
 		pi.faux.setResponses([reply(requests, "checking"), reply(requests, '{"verdict":"continue","reason":"not yet"}')]);
 		await pi.session.prompt("/goal resume");
 		await done(pi);
-		expect(goalState(pi)).toMatchObject({ status: "paused", rounds: MAX_ROUNDS, reason: `reached the limit of ${MAX_ROUNDS} rounds` });
+		expect(goalState(pi)).toMatchObject({
+			status: "paused",
+			rounds: MAX_ROUNDS,
+			reason: `reached the limit of ${MAX_ROUNDS} rounds`,
+		});
 		const before = sessionManager.getBranch();
 		await pi.session.prompt("/goal resume");
 		expect(sessionManager.getBranch()).toEqual(before);
@@ -315,10 +337,18 @@ describe("/goal", () => {
 		const ok = '{"verdict":"done","reason":"ok"}';
 		expect(parseVerdict(` ${ok} `)).toEqual({ verdict: "done", reason: "ok" });
 		for (const bad of [
-			`so: ${ok}`, `${ok} trailing`, `\`\`\`json\n${ok}\n\`\`\``, `${ok}${ok}`, "null",
-			'{"verdict":"maybe","reason":"r"}', '{"verdict":"done"}', '{"verdict":"done","reason":"r","other":1}',
-			'{"verdict":"continue","reason":"r","next_step":1}', JSON.stringify({ verdict: "done", reason: "r".repeat(1001) }),
+			`so: ${ok}`,
+			`${ok} trailing`,
+			`\`\`\`json\n${ok}\n\`\`\``,
+			`${ok}${ok}`,
+			"null",
+			'{"verdict":"maybe","reason":"r"}',
+			'{"verdict":"done"}',
+			'{"verdict":"done","reason":"r","other":1}',
+			'{"verdict":"continue","reason":"r","next_step":1}',
+			JSON.stringify({ verdict: "done", reason: "r".repeat(1001) }),
 			JSON.stringify({ verdict: "done", reason: "ok\u001b[2J" }),
-		]) expect(parseVerdict(bad)).toBeUndefined();
+		])
+			expect(parseVerdict(bad)).toBeUndefined();
 	});
 });
