@@ -6,6 +6,8 @@ with what is missing. After [opencode](https://github.com/anomalyco/opencode)'s 
 
 This is a controlled, git-only fork of [`mrq1911/pi-goal`](https://github.com/mrq1911/pi-goal), based on audited commit `fc60d82`. Pin a reviewed full commit hash (not a branch or tag):
 
+Tested with Pi 1.6.1. The peer pins record the tested host version; Pi's installer does not enforce them. Retest before upgrading Pi.
+
 ```bash
 pi install "git:github.com/msf/pi-goal@${REVIEWED_SHA:?set the audited commit hash}"
 ```

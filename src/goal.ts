@@ -172,7 +172,7 @@ export default function goalExtension(pi: ExtensionAPI) {
 					ctx.ui.notify("This goal exhausted its round or stall limit; set a new goal to start over", "warning");
 					return;
 				}
-				save(ctx, { ...goal, status: "active", rounds: goal.rounds + 1 });
+				save(ctx, { ...goal, status: "active", rounds: goal.rounds + 1, reason: undefined });
 				send(ctx, continuation(goal.objective, "The user resumed the goal."), { goalId: goal.id });
 				return;
 			}
@@ -420,7 +420,9 @@ function describe(goal: Goal): string {
 		goal.status === "active"
 			? `Goal, round ${goal.rounds} of ${MAX_ROUNDS}`
 			: goal.status === "paused"
-				? "Goal paused (/goal resume)"
+				? goal.rounds >= MAX_ROUNDS || goal.stalls >= MAX_STALLS
+					? "Goal exhausted (set a new goal)"
+					: "Goal paused (/goal resume)"
 				: "Goal met";
 	return [`${state}: ${goal.objective}`, goal.reason].filter(Boolean).join("\n");
 }
