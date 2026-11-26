@@ -258,6 +258,20 @@ describe("/goal", () => {
 		});
 	});
 
+	it.each([{ objective: "x".repeat(4001) }, { rounds: -1 }, { stalls: 1.5 }, { reason: {} }, { status: "other" }])(
+		"does not resume an invalid saved goal or fall back to an older goal",
+		async (invalid) => {
+			const sessionManager = SessionManager.inMemory();
+			const paused: Goal = { id: "g", objective: "previous", status: "paused", rounds: 1, stalls: 0 };
+			sessionManager.appendCustomEntry("goal-state", paused);
+			sessionManager.appendCustomEntry("goal-state", { ...paused, ...invalid });
+			const pi = await start({ sessionManager });
+			const before = sessionManager.getBranch();
+			await pi.session.prompt("/goal resume");
+			expect(sessionManager.getBranch()).toEqual(before);
+		},
+	);
+
 	it("puts the objective at the end of a request that no longer shows the goal's notes", () => {
 		const goal: Goal = { id: "g1", objective: "keep <tests> green", status: "active", rounds: 4, stalls: 0 };
 		const summary = { role: "user" as const, content: "summary of earlier work", timestamp: 1 };

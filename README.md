@@ -39,7 +39,7 @@ endpoint returns 200".
 - **Limits.** A goal pauses after 50 rounds, after three rounds in a row that called no tools or drew the same
   complaint, when the run is interrupted or fails, and when a session starts with it active, since no run drives it
   then.
-- **State.** The goal is kept in the session, on the branch: `/tree`, forks and resumed sessions each have their own.
+- **State.** The goal is kept in the session, on the branch: `/tree`, forks and resumed sessions each have their own. Malformed saved state cannot be resumed.
 - **Compaction.** If a compaction takes the kickoff and the round notes out of view, each request carries a reminder of
   the objective at its end until the next round brings it back. The reminder is never saved.
 

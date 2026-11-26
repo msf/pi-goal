@@ -298,9 +298,25 @@ function goalOnBranch(ctx: ExtensionContext): Goal | undefined {
 	const entries = ctx.sessionManager.getBranch();
 	for (let index = entries.length - 1; index >= 0; index--) {
 		const entry = entries[index];
-		if (entry?.type === "custom" && entry.customType === GOAL_STATE) return (entry.data as Goal | null) ?? undefined;
+		if (entry?.type === "custom" && entry.customType === GOAL_STATE) return readGoal(entry.data);
 	}
 	return undefined;
+}
+
+/** Session entries can come from a file or another extension. Reject, never coerce or fall back. */
+function readGoal(data: unknown): Goal | undefined {
+	if (typeof data !== "object" || data === null) return undefined;
+	const { id, objective, status, rounds, stalls, reason } = data as Record<string, unknown>;
+	if (typeof id !== "string" || !id.trim() || id.length > 128) return undefined;
+	if (typeof objective !== "string" || objective.length > MAX_OBJECTIVE || !objective.trim()) return undefined;
+	if (status !== "active" && status !== "paused" && status !== "complete") return undefined;
+	if (!validCount(rounds, MAX_ROUNDS) || !validCount(stalls, MAX_STALLS)) return undefined;
+	if (reason !== undefined && (typeof reason !== "string" || reason.length > 2000 || /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/u.test(reason))) return undefined;
+	return { id, objective, status, rounds, stalls, reason };
+}
+
+function validCount(n: unknown, maximum: number): n is number {
+	return typeof n === "number" && Number.isInteger(n) && n >= 0 && n <= maximum;
 }
 
 /**
