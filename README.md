@@ -4,9 +4,13 @@
 reviewer checks the conversation against the objective, believes only the evidence in it, and sends the model back
 with what is missing. After [opencode](https://github.com/anomalyco/opencode)'s `/goal`.
 
+This is a controlled, git-only fork of [`mrq1911/pi-goal`](https://github.com/mrq1911/pi-goal), based on audited commit `fc60d82`. Pin a reviewed full commit hash (not a branch or tag):
+
 ```bash
-pi install npm:@mrq/pi-goal
+pi install "git:github.com/msf/pi-goal@${REVIEWED_SHA:?set the audited commit hash}"
 ```
+
+Pi loads `src/goal.ts` directly. This fork is not published to npm.
 
 ## Use
 
