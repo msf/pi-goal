@@ -42,7 +42,7 @@ export interface Goal {
 	id: string;
 	objective: string;
 	status: "active" | "paused" | "complete";
-	/** Rounds the reviewer sent the model back for. */
+	/** Worker rounds already reserved, including kickoff, continuations and resumes. */
 	rounds: number;
 	/** Rounds in a row that called no tools or drew the same complaint. */
 	stalls: number;
@@ -110,7 +110,7 @@ export default function goalExtension(pi: ExtensionAPI) {
 			goal?.status === "active"
 				? reviewing
 					? "⇒ review"
-					: `⇒ ${goal.rounds + 1}/${MAX_ROUNDS}`
+					: `⇒ ${goal.rounds}/${MAX_ROUNDS}`
 				: goal?.status === "paused"
 					? "⇒ paused"
 					: undefined;
@@ -123,9 +123,9 @@ export default function goalExtension(pi: ExtensionAPI) {
 		status(ctx);
 	};
 
-	const pause = (ctx: ExtensionContext, reason: string): void => {
+	const pause = (ctx: ExtensionContext, reason: string, stalls = goal?.stalls): void => {
 		if (goal?.status !== "active") return;
-		save(ctx, { ...goal, status: "paused", reason });
+		save(ctx, { ...goal, status: "paused", reason, stalls: stalls ?? goal.stalls });
 		ctx.ui.notify(`Goal paused: ${reason}`, "warning");
 	};
 
@@ -168,8 +168,11 @@ export default function goalExtension(pi: ExtensionAPI) {
 					ctx.ui.notify("No paused goal to resume", "info");
 					return;
 				}
-				// a resumed goal gets a new allowance of rounds
-				save(ctx, { ...goal, status: "active", rounds: 0, stalls: 0, reason: undefined });
+				if (goal.rounds >= MAX_ROUNDS || goal.stalls >= MAX_STALLS) {
+					ctx.ui.notify("This goal exhausted its round or stall limit; set a new goal to start over", "warning");
+					return;
+				}
+				save(ctx, { ...goal, status: "active", rounds: goal.rounds + 1 });
 				send(ctx, continuation(goal.objective, "The user resumed the goal."), { goalId: goal.id });
 				return;
 			}
@@ -186,7 +189,7 @@ export default function goalExtension(pi: ExtensionAPI) {
 				return;
 			}
 			if (goal && goal.status !== "complete") ctx.ui.notify("The new goal replaces the old one", "info");
-			const created: Goal = { id: crypto.randomUUID(), objective: text, status: "active", rounds: 0, stalls: 0 };
+			const created: Goal = { id: crypto.randomUUID(), objective: text, status: "active", rounds: 1, stalls: 0 };
 			save(ctx, created);
 			send(ctx, render(KICKOFF, { objective: escapeTags(text) }), {
 				goalId: created.id,
@@ -204,10 +207,6 @@ export default function goalExtension(pi: ExtensionAPI) {
 		if (current?.status !== "active") return undefined;
 		if (event.outcome === "error") {
 			pause(ctx, "the run failed");
-			return undefined;
-		}
-		if (current.rounds >= MAX_ROUNDS) {
-			pause(ctx, `reached the limit of ${MAX_ROUNDS} rounds`);
 			return undefined;
 		}
 		reviewing = true;
@@ -241,18 +240,22 @@ export default function goalExtension(pi: ExtensionAPI) {
 			pause(ctx, verdict.reason);
 			return undefined;
 		}
+		if (current.rounds >= MAX_ROUNDS) {
+			pause(ctx, `reached the limit of ${MAX_ROUNDS} rounds`);
+			return undefined;
+		}
 		const stalled =
 			sameReason(current.reason, verdict.reason) || !calledTools(event.context.contextMessages, current.id);
 		const stalls = stalled ? current.stalls + 1 : 0;
 		if (stalls >= MAX_STALLS) {
-			pause(ctx, `not getting anywhere: ${verdict.reason}`);
+			pause(ctx, `not getting anywhere: ${verdict.reason}`, stalls);
 			return undefined;
 		}
 		const next: Goal = { ...current, rounds: current.rounds + 1, stalls, reason: verdict.reason };
 		goal = next;
 		status(ctx);
 		const feedback = [verdict.reason, verdict.next_step && `Next step: ${verdict.next_step}`].filter(Boolean).join("\n");
-		ctx.ui.notify(`Goal, round ${next.rounds + 1} (reviewer suggestion):\n${feedback}`, "info");
+		ctx.ui.notify(`Goal, round ${next.rounds} (reviewer suggestion):\n${feedback}`, "info");
 		return {
 			entries: [
 				...event.entries,
@@ -401,7 +404,7 @@ function continuation(objective: string, feedback: string): string {
 function describe(goal: Goal): string {
 	const state =
 		goal.status === "active"
-			? `Goal, round ${goal.rounds + 1} of ${MAX_ROUNDS}`
+			? `Goal, round ${goal.rounds} of ${MAX_ROUNDS}`
 			: goal.status === "paused"
 				? "Goal paused (/goal resume)"
 				: "Goal met";

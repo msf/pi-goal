@@ -21,7 +21,7 @@ import {
 } from "@earendil-works/pi-coding-agent";
 import { Type } from "typebox";
 import { afterEach, describe, expect, it } from "vitest";
-import goalExtension, { GOAL_NOTE, type Goal, MAX_STALLS, parseVerdict, remindOfGoal } from "../src/goal.ts";
+import goalExtension, { GOAL_NOTE, type Goal, MAX_ROUNDS, MAX_STALLS, parseVerdict, remindOfGoal } from "../src/goal.ts";
 
 const look: ToolDefinition = {
 	name: "look",
@@ -209,6 +209,8 @@ describe("/goal", () => {
 		await done(pi);
 		expect(goalState(pi)).toMatchObject({ status: "paused", reason: "not getting anywhere: nothing was run" });
 		expect(requests).toHaveLength(6);
+		await pi.session.prompt("/goal resume");
+		expect(goalState(pi)).toMatchObject({ status: "paused", rounds: MAX_STALLS, stalls: MAX_STALLS });
 	});
 
 	it("pauses when the model is blocked, goes on after /goal resume, and drops the goal on /goal clear", async () => {
@@ -230,10 +232,25 @@ describe("/goal", () => {
 		await pi.session.prompt("/goal resume");
 		await done(pi);
 		expect(text(requests[2]?.at(-1))).toContain("The user resumed the goal.");
-		expect(goalState(pi)).toMatchObject({ status: "complete", rounds: 0 });
+		expect(goalState(pi)).toMatchObject({ status: "complete", rounds: 2 });
 
 		await pi.session.prompt("/goal clear");
 		expect(goalState(pi)).toBeNull();
+	});
+
+	it("charges the last resumed round even when the reviewer wants to continue", async () => {
+		const sessionManager = SessionManager.inMemory();
+		sessionManager.appendCustomEntry("goal-state", { id: "g", objective: "verify", status: "paused", rounds: MAX_ROUNDS - 1, stalls: 0 });
+		const pi = await start({ sessionManager });
+		const requests: Message[][] = [];
+		pi.faux.setResponses([reply(requests, "checking"), reply(requests, '{"verdict":"continue","reason":"not yet"}')]);
+		await pi.session.prompt("/goal resume");
+		await done(pi);
+		expect(goalState(pi)).toMatchObject({ status: "paused", rounds: MAX_ROUNDS, reason: `reached the limit of ${MAX_ROUNDS} rounds` });
+		const before = sessionManager.getBranch();
+		await pi.session.prompt("/goal resume");
+		expect(sessionManager.getBranch()).toEqual(before);
+		expect(requests).toHaveLength(2);
 	});
 
 	it("pauses the goal when the run is interrupted", async () => {
